@@ -366,6 +366,7 @@ table{border-collapse:collapse}#print-log-container{display:none}
 .stack-step-note{font-size:11px;color:var(--text-soft);line-height:1.4}
 
 .use-chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--blue,#2563eb);color:#fff;opacity:.9;margin:0 2px 2px 0}
+.ref-link-pill{display:inline-block;font-size:12px;font-weight:700;padding:5px 12px;border-radius:14px;background:var(--bg-soft,#eef2ff);color:var(--blue,#2563eb);border:1px solid var(--blue,#2563eb);cursor:pointer}
 </style>
 </head>
 <body>
@@ -1604,7 +1605,7 @@ if ('serviceWorker' in navigator) {
 // ── App Version ──
 // Bump this string every time you deploy a change — makes it obvious
 // in the app (and in the console) whether a fix actually made it live.
-const APP_VERSION = "v2.29.0 — 2026-11-28 (Reference: Used-for filters, Said-to-do sections, Low-start rows, Teriparatide)";
+const APP_VERSION = "v2.30.1 — 2026-11-28 (My Stack: generic Reference pill when no exact entry)";
 
 // ── Screen Wake Lock ──
 let wakeLock=null;
@@ -2644,7 +2645,47 @@ function logAllDue(){
   saveTodayChecked();renderDashboard();toast('All doses marked done');
 }
 
+function normRef(t){return (t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}
+function findRefIdx(name){
+  try{
+    const n=normRef(name);if(n.length<2)return -1;
+    const raw=(name||'').toLowerCase().trim();
+    let best=-1,score=0;
+    REF_DATA.forEach((r,i)=>{
+      const rn=normRef(r.name);let sc=0;
+      if(rn===n)sc=100;
+      else if(rn.length>=3&&n.length>=3&&(rn.startsWith(n)||n.startsWith(rn)))sc=80-Math.abs(rn.length-n.length)*0.1;
+      else if(rn.length>=3&&n.length>=3&&(rn.includes(n)||n.includes(rn)))sc=60;
+      else if((' '+(r.aka||'').replace(/\s+/g,' ')+' ').includes(' '+raw+' '))sc=50;
+      if(sc>score){score=sc;best=i;}
+    });
+    return best;
+  }catch(e){return -1;}
+}
+function openRefSearch(pid){
+  const p=(typeof peptides!=='undefined'?peptides:[]).find(x=>x.id===pid);
+  try{closeModal('stat-detail-modal');}catch(e){}
+  curCat='all';curUse='all';
+  document.querySelectorAll('.cat-pill').forEach(el=>{const oc=el.getAttribute('onclick')||'';el.classList.toggle('active',oc.indexOf("('all'")>-1);});
+  switchTab('reference');
+  document.getElementById('ref-search-input').value=p?p.name:'';
+  renderReference();
+}
+function clearRefSearch(){document.getElementById('ref-search-input').value='';renderReference();}
+function openRefFor(idx){
+  const r=REF_DATA[idx];if(!r)return;
+  try{closeModal('stat-detail-modal');}catch(e){}
+  curCat='all';curUse='all';
+  document.querySelectorAll('.cat-pill').forEach(p=>{const oc=p.getAttribute('onclick')||'';p.classList.toggle('active',oc.indexOf("('all'")>-1);});
+  switchTab('reference');
+  const inp=document.getElementById('ref-search-input');inp.value=r.name;
+  renderReference();
+  const items=[...document.querySelectorAll('.ref-item')];
+  const hit=items.findIndex(it=>{const nm=it.querySelector('.ref-name');return nm&&nm.textContent.trim().startsWith(r.name);});
+  if(hit>=0){const body=document.getElementById('rb'+hit);if(body)body.classList.add('open');items[hit].scrollIntoView({behavior:'smooth',block:'start'});}
+}
 function peptideCardHTML(p,idPrefix){
+  const refIdx=findRefIdx(p.name);
   idPrefix=idPrefix||'';
   const dose=getCurrentDose(p);const calc=calcUnits(p,dose);const cd=getCycleDay(p);const id=getIntervalDay(p);
   let sd='';
@@ -2706,6 +2747,7 @@ function peptideCardHTML(p,idPrefix){
           ${p.dosesPerVial?`<button class="btn btn-amber btn-sm" onclick="closeModal('stat-detail-modal');newVial('${p.id}')">🧪 New Vial</button>`:''}
         ${statusActionBtn}
       </div>
+      <div style="margin-top:10px">${refIdx>=0?`<span class="ref-link-pill" onclick="event.stopPropagation();openRefFor(${refIdx})">📖 ${REF_DATA[refIdx].name} · Reference</span>`:`<span class="ref-link-pill" onclick="event.stopPropagation();openRefSearch('${p.id}')">📖 Reference</span>`}</div>
     </div>
   </div>`;
 }
@@ -4809,7 +4851,7 @@ function renderReference(){
   const search=document.getElementById('ref-search-input').value.toLowerCase();
   const filtered=REF_DATA.filter(p=>(!search||p.name.toLowerCase().includes(search)||(p.aka||'').includes(search))&&(curCat==='all'||p.cats.includes(curCat))&&(curUse==='all'||(p.uses||[]).includes(curUse)));
   const list=document.getElementById('reference-list');
-  if(!filtered.length){list.innerHTML=`<div class="empty-state"><div class="icon">🔍</div><h3>No matches</h3></div>`;return;}
+  if(!filtered.length){list.innerHTML=`<div class="empty-state"><div class="icon">🔍</div><h3>No matches</h3><p>Nothing in the reference matches that name yet.</p><button class="btn btn-secondary btn-sm" onclick="clearRefSearch()">Show all compounds</button></div>`;return;}
   list.innerHTML=filtered.map((p,i)=>`<div class="ref-item">
     <div class="ref-item-header" onclick="toggleRef('rb${i}')">
       <div style="flex:1"><div class="ref-name">${p.name} <a href="javascript:void(0)" onclick="event.stopPropagation();scrollToRefTop()" style="font-size:11px;font-weight:600;color:var(--blue);margin-left:6px;text-decoration:none;white-space:nowrap">↑ Index</a></div><div class="ref-cat">${p.cats.join(' · ')}</div></div>
