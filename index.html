@@ -1605,7 +1605,7 @@ if ('serviceWorker' in navigator) {
 // ── App Version ──
 // Bump this string every time you deploy a change — makes it obvious
 // in the app (and in the console) whether a fix actually made it live.
-const APP_VERSION = "v2.31.0 — 2026-11-29 (Reference: Path To Peptides protocol rows, week-by-week timelines and conflict flags)";
+const APP_VERSION = "v2.31.1 — 2026-11-29 (Reference: Lumarix cost line with 30% fire service price)";
 
 // ── Screen Wake Lock ──
 let wakeLock=null;
@@ -4847,6 +4847,17 @@ let curCat='all';
 const USE_LABELS={'joint': 'Tendon & Joint', 'gutu': 'Gut', 'inflam': 'Inflammation', 'immune': 'Immune', 'focus': 'Focus & Memory', 'mood': 'Anxiety & Mood', 'sleepu': 'Sleep', 'libido': 'Libido & Sexual', 'fatl': 'Fat Loss', 'gluc': 'Blood Sugar', 'musc': 'Muscle & Recovery', 'gh': 'GH / IGF', 'aging': 'Longevity', 'energy': 'Energy & Mito', 'skinu': 'Skin & Hair', 'tan': 'Tanning', 'bone': 'Bone', 'neuroprot': 'Brain Protection', 'heart': 'Heart & Vessels'};
 let curUse='all';
 function filterUse(u,el){curUse=u;document.querySelectorAll('.use-pill').forEach(p=>p.classList.remove('active'));el.classList.add('active');renderReference();}
+const LUM_REF={'5-Amino-1MQ': ['5-Amino-1MQ'], 'BPC-157': ['BPC-157'], 'Cagrilintide': ['Cagrilintide'], 'Cartalax': ['Cartalax'], 'GHK-Cu': ['GHK-Cu'], 'GLOW Blend': ['GLOW Blend'], 'Kisspeptin-10': ['Kisspeptin'], 'KLOW Blend': ['KLOW Blend'], 'KPV': ['KPV (10mg)', 'KPV (30mg)'], 'Retatrutide': ['LMX-R3 / Retatrutide (10mg)', 'LMX-R3 / Retatrutide (20mg)'], 'Tirzepatide': ['LMX-T2 / Tirzepatide (30mg)'], 'MOTS-C': ['MOTS-C'], 'Melanotan I / II': ['MT-1', 'MT-2'], 'NAD+': ['NAD+ (500mg)', 'NAD+ (1000mg)'], 'PE-22-28': ['PE-22-28'], 'Selank': ['Selank'], 'Semax': ['Semax'], 'SS-31': ['SS-31'], 'TB-500 / Thymosin Beta-4': ['TB-500'], 'Tesamorelin': ['Tesamorelin'], 'VIP': ['VIP'], 'Wolverine 1 Blend': ['Wolverine 1 Blend']};
+function lumRefRow(name){
+  const ks=LUM_REF[name];if(!ks)return '';
+  let cat;try{cat=LUMARIX_CATALOG;}catch(e){return '';}
+  const lines=ks.map(k=>cat.find(e=>e.name===k)).filter(Boolean).map(e=>{
+    const lab=e.name.replace(/^LMX-R3 \/ |^LMX-T2 \/ /,'').replace(/ \((\d+mg)\)/,' $1');
+    const vial=e.mg>0?e.mg+' mg vial':'';
+    return `<div>${vial?vial+': ':''}<span style="text-decoration:line-through;color:var(--text-soft)">$${e.price.toFixed(2)}</span> <strong style="color:#2e7d32">$${(e.price*0.7).toFixed(2)}</strong> <span style="color:var(--text-soft)">fire service, 30% off</span>${e.oos?' <span style="color:#c0392b;font-weight:600">out of stock</span>':''}</div>`;
+  });
+  return lines.length?`<div class="ref-dose-row"><span class="lbl">Lumarix cost</span><span class="val">${lines.join('')}</span></div>`:'';
+}
 function renderReference(){
   const search=document.getElementById('ref-search-input').value.toLowerCase();
   const filtered=REF_DATA.filter(p=>(!search||p.name.toLowerCase().includes(search)||(p.aka||'').includes(search))&&(curCat==='all'||p.cats.includes(curCat))&&(curUse==='all'||(p.uses||[]).includes(curUse)));
@@ -4859,7 +4870,7 @@ function renderReference(){
     </div>
     <div class="ref-item-body" id="rb${i}">
       <div class="ref-section"><div class="ref-section-title">Overview</div><div class="ref-section-body">${p.overview}</div></div>
-      ${(p.uses&&p.uses.length||p.said)?`<div class="ref-section"><div class="ref-section-title">Said to do</div><div class="ref-section-body">${(p.uses||[]).length?`<div style="margin-bottom:6px">${p.uses.map(u=>`<span class="use-chip">${USE_LABELS[u]||u}</span>`).join(' ')}</div>`:''}${p.said||''}</div></div>`:''}<div class="ref-section"><div class="ref-section-title">Dosing & Protocol</div>${p.doses.map(d=>`<div class="ref-dose-row"><span class="lbl">${d[0]}</span><span class="val">${d[1]}</span></div>`).join('')}</div>
+      ${(p.uses&&p.uses.length||p.said)?`<div class="ref-section"><div class="ref-section-title">Said to do</div><div class="ref-section-body">${(p.uses||[]).length?`<div style="margin-bottom:6px">${p.uses.map(u=>`<span class="use-chip">${USE_LABELS[u]||u}</span>`).join(' ')}</div>`:''}${p.said||''}</div></div>`:''}<div class="ref-section"><div class="ref-section-title">Dosing & Protocol</div>${p.doses.map(d=>`<div class="ref-dose-row"><span class="lbl">${d[0]}</span><span class="val">${d[1]}</span></div>`).join('')}${lumRefRow(p.name)}</div>
       <div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="quickAdd('${p.name}')">+ Add to Stack</button></div>
     </div>
   </div>`).join('');
@@ -5489,13 +5500,13 @@ const LUMARIX_CATALOG = [
   {name:'Cagrilintide',                 mg:10,   bac:1.0,  price:96.99},
   {name:'Cartalax',                     mg:20,   bac:2.0,  price:54.99},
   {name:'GHK-Cu',                       mg:100,  bac:2.0,  price:49.99},
-  {name:'GLOW Blend',                   mg:70,   bac:3.0,  price:94.99},
+  {name:'GLOW Blend',                   mg:70,   bac:3.0,  price:94.99, oos:true},
   {name:'Kisspeptin',                   mg:10,   bac:1.0,  price:69.99},
   {name:'KLOW Blend',                   mg:80,   bac:3.0,  price:104.99},
   {name:'KPV (10mg)',                   mg:10,   bac:1.0,  price:64.99},
   {name:'KPV (30mg)',                   mg:30,   bac:2.0,  price:149.99},
   {name:'LMX-R3 / Retatrutide (10mg)', mg:10,   bac:1.0,  price:79.99},
-  {name:'LMX-R3 / Retatrutide (20mg)', mg:20,   bac:1.0,  price:135.99},
+  {name:'LMX-R3 / Retatrutide (20mg)', mg:20,   bac:1.0,  price:135.99, oos:true},
   {name:'LMX-T2 / Tirzepatide (30mg)', mg:30,   bac:2.0,  price:129.99},
   {name:'MOTS-C',                       mg:10,   bac:1.0,  price:45.99},
   {name:'MT-1',                         mg:10,   bac:1.0,  price:39.99},
